@@ -1,0 +1,36 @@
+name: Check WalletWins
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm install
+      - run: npm run check
+      - run: npm run build
+      - name: Start the app and verify an import survives a restart
+        shell: bash
+        run: |
+          set -eu
+          start_server() {
+            "$@" > "$RUNNER_TEMP/walletwins.log" 2>&1 &
+            pid=$!
+            for attempt in {1..60}; do
+              if curl -fsS localhost:5173/api/cards > /dev/null; then return; fi
+              sleep 1
+            done
+            cat "$RUNNER_TEMP/walletwins.log"
+            exit 1
+          }
+          start_server npm run dev
+          curl -fsS -H 'Content-Type: application/json' -d '{"card":{"name":"Test"},"categoryRates":{"Dining":2},"transactions":[{"merchant":"Coffee Shop","category":"Dining","amount":10,"date":"2026-01-01"}]}' localhost:5173/api/statements/import | jq -e '.importedCount == 1'
+          pkill -TERM -f '^.*node.*server/index.ts$' || true
+          wait "$pid" || true
+          start_server npm start
+          curl -fsS localhost:5173/api/dashboard/summary | jq -e '.totalCards == 1 and .monthlySpend == 10 and (.totalRewardsEarned - 0.2 | fabs) < 0.00001'

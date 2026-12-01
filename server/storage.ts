@@ -41,43 +41,45 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
+  constructor(private readonly connection: Pick<typeof db, "select" | "update" | "insert"> = db) {}
+
   async getCards(): Promise<CreditCard[]> {
-    return db.select().from(creditCards);
+    return this.connection.select().from(creditCards);
   }
 
   async getCard(id: string): Promise<CreditCard | undefined> {
-    const [card] = await db.select().from(creditCards).where(eq(creditCards.id, id));
+    const [card] = await this.connection.select().from(creditCards).where(eq(creditCards.id, id));
     return card;
   }
 
   async insertCard(card: InsertCreditCard): Promise<CreditCard> {
-    const [result] = await db.insert(creditCards).values(card).returning();
+    const [result] = await this.connection.insert(creditCards).values(card).returning();
     return result;
   }
 
   async getCategories(): Promise<RewardCategory[]> {
-    return db.select().from(rewardCategories);
+    return this.connection.select().from(rewardCategories);
   }
 
   async getCategoriesByCard(cardId: string): Promise<RewardCategory[]> {
-    return db.select().from(rewardCategories).where(eq(rewardCategories.cardId, cardId));
+    return this.connection.select().from(rewardCategories).where(eq(rewardCategories.cardId, cardId));
   }
 
   async insertCategory(category: InsertRewardCategory): Promise<RewardCategory> {
-    const [result] = await db.insert(rewardCategories).values(category).returning();
+    const [result] = await this.connection.insert(rewardCategories).values(category).returning();
     return result;
   }
 
   async updateCategoryRate(categoryId: string, rewardRate: number): Promise<void> {
-    await db.update(rewardCategories).set({ rewardRate }).where(eq(rewardCategories.id, categoryId));
+    await this.connection.update(rewardCategories).set({ rewardRate }).where(eq(rewardCategories.id, categoryId));
   }
 
   async getTransactions(): Promise<Transaction[]> {
-    return db.select().from(transactions);
+    return this.connection.select().from(transactions);
   }
 
   async insertTransaction(tx: InsertTransaction): Promise<Transaction> {
-    const [result] = await db.insert(transactions).values(tx).returning();
+    const [result] = await this.connection.insert(transactions).values(tx).returning();
     return result;
   }
 
@@ -87,35 +89,35 @@ export class DatabaseStorage implements IStorage {
     optimalCardId: string | null,
     optimalRewards: number | null,
   ): Promise<void> {
-    await db.update(transactions)
+    await this.connection.update(transactions)
       .set({ rewardsEarned, optimalCardId, optimalRewards })
       .where(eq(transactions.id, transactionId));
   }
 
   async getRewards(): Promise<Reward[]> {
-    return db.select().from(rewards);
+    return this.connection.select().from(rewards);
   }
 
   async getExpiringRewards(): Promise<Reward[]> {
-    return db.select().from(rewards).where(eq(rewards.isExpiringSoon, true));
+    return this.connection.select().from(rewards).where(eq(rewards.isExpiringSoon, true));
   }
 
   async insertReward(reward: InsertReward): Promise<Reward> {
-    const [result] = await db.insert(rewards).values(reward).returning();
+    const [result] = await this.connection.insert(rewards).values(reward).returning();
     return result;
   }
 
   async getInsights(): Promise<Insight[]> {
-    return db.select().from(insights);
+    return this.connection.select().from(insights);
   }
 
   async insertInsight(insight: InsertInsight): Promise<Insight> {
-    const [result] = await db.insert(insights).values(insight).returning();
+    const [result] = await this.connection.insert(insights).values(insight).returning();
     return result;
   }
 
   async updateCardRewards(cardId: string, totalRewards: number): Promise<CreditCard | undefined> {
-    const [updated] = await db.update(creditCards).set({ totalRewards }).where(eq(creditCards.id, cardId)).returning();
+    const [updated] = await this.connection.update(creditCards).set({ totalRewards }).where(eq(creditCards.id, cardId)).returning();
     return updated;
   }
 
