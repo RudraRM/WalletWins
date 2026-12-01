@@ -38,6 +38,7 @@ function formatCurrency(value: number) {
 
 function formatDate(date: string | Date) {
   return new Date(date).toLocaleDateString("en-US", {
+    timeZone: "UTC",
     month: "short",
     day: "numeric",
   });

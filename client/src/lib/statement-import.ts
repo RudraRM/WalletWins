@@ -99,7 +99,7 @@ function inferCategory(description: string, statementCategory?: string) {
 }
 
 function isNonPurchase(description: string, type = "") {
-  const nonPurchaseDescription = /payment|autopay|refund|return|cash advance|interest|fee|balance transfer|deposit|reversal/i;
+  const nonPurchaseDescription = /\b(?:payments?|autopay|refunds?|returns?|cash advance|interest|fees?|balance transfer|deposits?|reversals?)\b/i;
   const nonPurchaseType = /payment|refund|return|credit|deposit|reversal|cashback|reward/i;
   return nonPurchaseDescription.test(description) || nonPurchaseType.test(type);
 }
@@ -118,11 +118,11 @@ function csvTransactions(text: string): ImportedTransaction[] {
   const merchantIndex = findColumn(["description", "merchant", "merchantname", "name", "payee", "transactiondescription", "details"]);
   const amountIndex = findColumn(["amount", "transactionamount", "debitamount"]);
   const debitIndex = findColumn(["debit", "withdrawal", "charge", "debits"]);
-  const creditIndex = findColumn(["credit", "deposit", "credits"]);
+  
   const categoryIndex = findColumn(["category", "transactioncategory", "spendingcategory"]);
   const typeIndex = findColumn(["type", "transactiontype", "transaction"]);
 
-  if (dateIndex < 0 || merchantIndex < 0 || (amountIndex < 0 && debitIndex < 0 && creditIndex < 0)) {
+  if (dateIndex < 0 || merchantIndex < 0 || (amountIndex < 0 && debitIndex < 0)) {
     throw new Error("Couldn't find transaction columns. Include Date, Description, and Amount (or Debit/Credit) headers.");
   }
 
@@ -165,8 +165,7 @@ function ofxTransactions(text: string): ImportedTransaction[] {
     const amountValue = parseAmount(read("TRNAMT"));
     const date = normalizeDate(read("DTPOSTED"));
     const merchant = read("NAME") || read("MEMO");
-    const description = `${merchant} ${read("TRNTYPE")}`;
-    if (!amountValue || amountValue >= 0 || !date || !merchant || isNonPurchase(description)) return [];
+    if (!amountValue || amountValue >= 0 || !date || !merchant || isNonPurchase(merchant, read("TRNTYPE"))) return [];
 
     return [{
       id: `row-${index}`,

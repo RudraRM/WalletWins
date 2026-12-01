@@ -1,6 +1,8 @@
 import type { Express } from "express";
 import type { Server } from "http";
-import { storage } from "./storage";
+import { db } from "./db";
+import { sql } from "drizzle-orm";
+import { DatabaseStorage, storage } from "./storage";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -99,7 +101,10 @@ export async function registerRoutes(
           !Number.isFinite(amount) ||
           amount <= 0 ||
           amount > 1000000 ||
-          Number.isNaN(date.getTime())
+          typeof row?.date !== "string" ||
+          !/^\d{4}-\d{2}-\d{2}$/.test(row.date) ||
+          Number.isNaN(date.getTime()) ||
+          date.toISOString().slice(0, 10) !== row.date
         ) {
           throw new Error("One or more imported transactions are invalid.");
         }
@@ -117,126 +122,131 @@ export async function registerRoutes(
       const lastFour = typeof card.lastFour === "string" && /^\d{4}$/.test(card.lastFour)
         ? card.lastFour
         : "----";
-      const cardsBeforeImport = await storage.getCards();
-      let targetCard = cardsBeforeImport.find(
-        (existing) =>
-          existing.name.toLowerCase() === card.name.trim().toLowerCase() &&
-          existing.issuer.toLowerCase() === issuer.toLowerCase() &&
-          existing.lastFour === lastFour,
-      );
-      const isNewCard = !targetCard;
+      const result = await db.transaction(async (tx) => {
+        await tx.execute(sql`LOCK TABLE credit_cards IN SHARE ROW EXCLUSIVE MODE`);
+        const storage = new DatabaseStorage(tx);
+        const cardsBeforeImport = await storage.getCards();
+        let targetCard = cardsBeforeImport.find(
+          (existing) =>
+            existing.name.toLowerCase() === card.name.trim().toLowerCase() &&
+            existing.issuer.toLowerCase() === issuer.toLowerCase() &&
+            existing.lastFour === lastFour,
+        );
+        const isNewCard = !targetCard;
 
-      if (!targetCard) {
-        targetCard = await storage.insertCard({
-          name: card.name.trim(),
-          issuer,
-          lastFour,
-          cardType: "Credit Card",
-          color: "blue",
-          totalRewards: 0,
-          rewardUnit: "cashback",
-          annualFee: 0,
-        });
-      }
-
-      const targetCardId = targetCard.id;
-      const currentCategories = await storage.getCategories();
-      const cardCategories = currentCategories.filter((category) => category.cardId === targetCardId);
-      for (const category of categories) {
-        const configured = cardCategories.find((entry) => entry.category === category);
-        const rewardRate = Number(categoryRates[category]);
-        if (configured) {
-          await storage.updateCategoryRate(configured.id, rewardRate);
-        } else {
-          await storage.insertCategory({
-            cardId: targetCardId,
-            category,
-            rewardRate,
-            maxMonthlySpend: null,
+        if (!targetCard) {
+          targetCard = await storage.insertCard({
+            name: card.name.trim(),
+            issuer,
+            lastFour,
+            cardType: "Credit Card",
+            color: "blue",
+            totalRewards: 0,
+            rewardUnit: "cashback",
+            annualFee: 0,
           });
         }
-      }
 
-      const existingTransactions = await storage.getTransactions();
-      const existingKeys = new Set(
-        existingTransactions
-          .filter((transaction) => transaction.cardId === targetCardId)
-          .map((transaction) => [
-            transaction.date.toISOString().slice(0, 10),
-            transaction.merchant.toLowerCase(),
-            transaction.amount.toFixed(2),
-          ].join("|")),
-      );
-      const insertedTransactions = [];
-
-      for (const transaction of normalizedRows) {
-        const duplicateKey = [
-          transaction.date.toISOString().slice(0, 10),
-          transaction.merchant.toLowerCase(),
-          transaction.amount.toFixed(2),
-        ].join("|");
-        if (existingKeys.has(duplicateKey)) continue;
-        existingKeys.add(duplicateKey);
-
-        const rewardRate = Number(categoryRates[transaction.category]);
-        const rewardsEarned = Math.round(transaction.amount * rewardRate) / 100;
-
-        insertedTransactions.push(await storage.insertTransaction({
-          cardId: targetCardId,
-          merchant: transaction.merchant,
-          category: transaction.category,
-          amount: transaction.amount,
-          rewardsEarned,
-          optimalCardId: null,
-          optimalRewards: null,
-          paymentMode: "physical",
-          date: transaction.date,
-        }));
-      }
-
-      const finalCards = await storage.getCards();
-      const finalCategories = await storage.getCategories();
-      const finalTransactions = await storage.getTransactions();
-      const rewardsByCard: Record<string, number> = {};
-
-      for (const transaction of finalTransactions) {
-        const ownRate = finalCategories.find(
-          (category) => category.cardId === transaction.cardId && category.category === transaction.category,
-        )?.rewardRate ?? 0;
-        const rewardsEarned = Math.round(transaction.amount * ownRate) / 100;
-        let bestRate = ownRate;
-        let optimalCardId: string | null = null;
-        let optimalRewards: number | null = null;
-
-        for (const otherCard of finalCards) {
-          if (otherCard.id === transaction.cardId) continue;
-          const otherRate = finalCategories.find(
-            (category) => category.cardId === otherCard.id && category.category === transaction.category,
-          )?.rewardRate;
-          if (otherRate !== undefined && otherRate > bestRate) {
-            bestRate = otherRate;
-            optimalCardId = otherCard.id;
-            optimalRewards = Math.round(transaction.amount * otherRate) / 100;
+        const targetCardId = targetCard.id;
+        const currentCategories = await storage.getCategories();
+        const cardCategories = currentCategories.filter((category) => category.cardId === targetCardId);
+        for (const category of categories) {
+          const configured = cardCategories.find((entry) => entry.category === category);
+          const rewardRate = Number(categoryRates[category]);
+          if (configured) {
+            await storage.updateCategoryRate(configured.id, rewardRate);
+          } else {
+            await storage.insertCategory({
+              cardId: targetCardId,
+              category,
+              rewardRate,
+              maxMonthlySpend: null,
+            });
           }
         }
 
-        rewardsByCard[transaction.cardId] = (rewardsByCard[transaction.cardId] ?? 0) + rewardsEarned;
-        await storage.updateTransactionAnalysis(transaction.id, rewardsEarned, optimalCardId, optimalRewards);
-      }
+        const existingTransactions = await storage.getTransactions();
+        const existingKeys = new Set(
+          existingTransactions
+            .filter((transaction) => transaction.cardId === targetCardId)
+            .map((transaction) => [
+              transaction.date.toISOString().slice(0, 10),
+              transaction.merchant.toLowerCase(),
+              transaction.amount.toFixed(2),
+            ].join("|")),
+        );
+        const insertedTransactions = [];
 
-      let updatedCard = targetCard;
-      for (const currentCard of finalCards) {
-        const updated = await storage.updateCardRewards(currentCard.id, rewardsByCard[currentCard.id] ?? 0);
-        if (currentCard.id === targetCardId) updatedCard = updated ?? targetCard;
-      }
+        for (const transaction of normalizedRows) {
+          const duplicateKey = [
+            transaction.date.toISOString().slice(0, 10),
+            transaction.merchant.toLowerCase(),
+            transaction.amount.toFixed(2),
+          ].join("|");
+          if (existingKeys.has(duplicateKey)) continue;
+          existingKeys.add(duplicateKey);
 
-      res.status(201).json({
-        card: updatedCard ?? targetCard,
-        importedCount: insertedTransactions.length,
-        duplicateCount: normalizedRows.length - insertedTransactions.length,
-        transactions: insertedTransactions,
-        isNewCard,
+          const rewardRate = Number(categoryRates[transaction.category]);
+          const rewardsEarned = Math.round(transaction.amount * rewardRate) / 100;
+
+          insertedTransactions.push(await storage.insertTransaction({
+            cardId: targetCardId,
+            merchant: transaction.merchant,
+            category: transaction.category,
+            amount: transaction.amount,
+            rewardsEarned,
+            optimalCardId: null,
+            optimalRewards: null,
+            paymentMode: "physical",
+            date: transaction.date,
+          }));
+        }
+
+        const finalCards = await storage.getCards();
+        const finalCategories = await storage.getCategories();
+        const finalTransactions = await storage.getTransactions();
+        const rewardsByCard: Record<string, number> = {};
+
+        for (const transaction of finalTransactions) {
+          const ownRate = finalCategories.find(
+            (category) => category.cardId === transaction.cardId && category.category === transaction.category,
+          )?.rewardRate ?? 0;
+          const rewardsEarned = Math.round(transaction.amount * ownRate) / 100;
+          let bestRate = ownRate;
+          let optimalCardId: string | null = null;
+          let optimalRewards: number | null = null;
+
+          for (const otherCard of finalCards) {
+            if (otherCard.id === transaction.cardId) continue;
+            const otherRate = finalCategories.find(
+              (category) => category.cardId === otherCard.id && category.category === transaction.category,
+            )?.rewardRate;
+            if (otherRate !== undefined && otherRate > bestRate) {
+              bestRate = otherRate;
+              optimalCardId = otherCard.id;
+              optimalRewards = Math.round(transaction.amount * otherRate) / 100;
+            }
+          }
+
+          rewardsByCard[transaction.cardId] = (rewardsByCard[transaction.cardId] ?? 0) + rewardsEarned;
+          await storage.updateTransactionAnalysis(transaction.id, rewardsEarned, optimalCardId, optimalRewards);
+        }
+
+        let updatedCard = targetCard;
+        for (const currentCard of finalCards) {
+          const updated = await storage.updateCardRewards(currentCard.id, rewardsByCard[currentCard.id] ?? 0);
+          if (currentCard.id === targetCardId) updatedCard = updated ?? targetCard;
+        }
+
+        return {
+          card: updatedCard ?? targetCard,
+          importedCount: insertedTransactions.length,
+          duplicateCount: normalizedRows.length - insertedTransactions.length,
+          transactions: insertedTransactions,
+          isNewCard,
+        };
       });
+      res.status(201).json(result);
     } catch (error) {
       console.error("Statement import error:", error);
       const databaseError = error as {

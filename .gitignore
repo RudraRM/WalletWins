@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.walletwins-data/
+.env
+*.tsbuildinfo
