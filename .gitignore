@@ -3,3 +3,5 @@ dist/
 .walletwins-data/
 .env
 *.tsbuildinfo
+
+.env.local
