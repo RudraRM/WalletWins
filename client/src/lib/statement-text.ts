@@ -5,7 +5,7 @@ export async function readStatementText(file: File, extension: string): Promise<
     const { createWorker } = await import("tesseract.js");
     const worker = await createWorker("eng");
     try {
-      return (await worker.recognize(file)).data.text;
+      return (await worker.recognize(file, { rotateAuto: true })).data.text;
     } finally {
       await worker.terminate();
     }
@@ -52,7 +52,7 @@ export async function readStatementText(file: File, extension: string): Promise<
       const canvasContext = canvas.getContext("2d");
       if (!canvasContext) throw new Error("Could not render the scanned page.");
       await page.render({ canvasContext, viewport }).promise;
-      pages.push((await ocr.recognize(canvas)).data.text);
+      pages.push((await ocr.recognize(canvas, { rotateAuto: true })).data.text);
     }
     return pages.join("\n\n");
   } finally {
