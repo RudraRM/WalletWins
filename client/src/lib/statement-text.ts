@@ -25,7 +25,20 @@ export async function readStatementText(file: File, extension: string): Promise<
     for (let number = 1; number <= document.numPages; number++) {
       const page = await document.getPage(number);
       const { items } = await page.getTextContent();
-      const text = items.map((item) => "str" in item ? item.str + (item.hasEOL ? "\n" : " ") : "").join("");
+      const rows: { y: number; cells: { x: number; text: string }[] }[] = [];
+      for (const item of items) {
+        if (!("str" in item) || !item.str.trim()) continue;
+        const [, , , , x, y] = item.transform;
+        let row = rows.find(candidate => Math.abs(candidate.y - y) <= 2);
+        if (!row) {
+          row = { y, cells: [] };
+          rows.push(row);
+        }
+        row.cells.push({ x, text: item.str });
+      }
+      const text = rows.sort((a, b) => b.y - a.y)
+        .map(row => row.cells.sort((a, b) => a.x - b.x).map(cell => cell.text).join(" "))
+        .join("\n");
       if (text.trim().length >= 40) {
         pages.push(text);
         continue;
