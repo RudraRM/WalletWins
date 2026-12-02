@@ -3,7 +3,8 @@ import { useLocation } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "framer-motion";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { parseStatement, type ImportedTransaction } from "@/lib/statement-import";
+import type { ImportedTransaction } from "@/lib/statement-import";
+import { readStatementText } from "@/lib/statement-text";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -46,14 +47,16 @@ export default function Onboard() {
   const [lastFour, setLastFour] = useState("");
   const [transactions, setTransactions] = useState<ImportedTransaction[]>([]);
   const [categoryRates, setCategoryRates] = useState<Record<string, string>>({});
+  const reading = useRef(false);
+  const [analyzing, setAnalyzing] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [importResult, setImportResult] = useState<{ importedCount: number; duplicateCount: number }>();
 
   const readFile = async (file?: File) => {
-    if (!file) return;
+    if (!file || reading.current) return;
     const extension = file.name.split(".").pop()?.toLowerCase();
-    if (!extension || !["csv", "ofx", "qfx"].includes(extension)) {
-      toast({ title: "Choose a CSV or OFX statement", description: "Supported formats are .csv, .ofx, and .qfx.", variant: "destructive" });
+    if (!extension || !["csv", "ofx", "qfx", "jpeg", "jpg", "png", "pdf"].includes(extension)) {
+      toast({ title: "Choose a supported statement", description: "Supported formats are PDF, JPEG, PNG, CSV, OFX, and QFX.", variant: "destructive" });
       return;
     }
     if (file.size > MAX_FILE_SIZE) {
@@ -61,8 +64,12 @@ export default function Onboard() {
       return;
     }
 
+    reading.current = true;
+    setAnalyzing(true);
     try {
-      const parsed = parseStatement(await file.text(), file.name);
+      const text = await readStatementText(file, extension);
+      const response = await apiRequest("POST", "/api/statements/analyze", { text });
+      const parsed: ImportedTransaction[] = await response.json();
       const categories = Array.from(new Set(parsed.map((transaction) => transaction.category)));
       setFileName(file.name);
       setCardName(fileLabel(file.name));
@@ -75,6 +82,10 @@ export default function Onboard() {
         description: error instanceof Error ? error.message : "Check the file and try again.",
         variant: "destructive",
       });
+    } finally {
+      reading.current = false;
+      setAnalyzing(false);
+      if (fileInput.current) fileInput.current.value = "";
     }
   };
 
@@ -155,7 +166,7 @@ export default function Onboard() {
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
             {step === "upload"
-              ? "Choose a CSV or OFX export from your card issuer. Your original file is read in this browser."
+              ? "WalletWins reads the file in your browser and sends the extracted text to NVIDIA for analysis."
               : step === "review"
                 ? "Check the parsed purchases and set the earn rate for each category before saving."
                 : "Your imported purchases are now available in the dashboard."}
@@ -197,13 +208,14 @@ export default function Onboard() {
                   <FileText className="h-7 w-7" />
                 </span>
                 <span className="font-semibold">Drop your statement here</span>
-                <span className="mt-1 text-sm text-muted-foreground">or browse files · CSV, OFX, QFX · up to 10 MB</span>
+                <span className="mt-1 text-sm text-muted-foreground">{analyzing ? "Reading and analyzing your statement…" : "PDF, JPEG, PNG, CSV, OFX, QFX · up to 10 MB"}</span>
                 <span className="mt-5 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Choose file</span>
               </button>
               <input
                 ref={fileInput}
                 type="file"
-                accept=".csv,.ofx,.qfx,text/csv,application/x-ofx,application/vnd.intu.qfx"
+                disabled={analyzing}
+                accept=".csv,.ofx,.qfx,.pdf,.jpg,.jpeg,.png"
                 className="sr-only"
                 onChange={(event) => { void readFile(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }}
                 data-testid="input-statement-file"
@@ -211,7 +223,7 @@ export default function Onboard() {
               <div className="mt-5 flex items-start gap-3 rounded-lg border bg-muted/40 p-4">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  The original file is parsed in your browser; only the transaction rows you approve are sent to this app. This app has no sign-in yet, so use statement data only on a deployment you control.
+                  Extracted statement text may contain sensitive information and is sent to NVIDIA. Only the purchase rows you approve are saved to WalletWins.
                 </p>
               </div>
             </CardContent>

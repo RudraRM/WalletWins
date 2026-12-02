@@ -15,9 +15,9 @@ Open http://127.0.0.1:5173. WalletWins creates a persistent embedded PostgreSQL 
 
 ## Importing statements
 
-Open `/onboard` and select a `.csv`, `.ofx`, or `.qfx` statement export (up to 10 MB). CSV files need date, description/merchant, and amount columns; debit and credit columns are also recognized. The original file is parsed in the browser. Review purchases, adjust categories, and enter the card's reward rate for each category before importing. Re-imported rows matching the same card, date, merchant, and amount are skipped.
+Copy `.env.example` to `.env.local`, set `NVIDIA_API_KEY`, and restart the server. The key is used only by the server. Analysis uses `nvidia/nemotron-3.5-lightning-30b-a3b`.
 
-The import flow saves parsed transaction rows to the local or configured PostgreSQL database. It does not connect to a bank, extract rewards from statements, or infer card-specific bonus rates. Category assignments use statement categories when they match supported categories and otherwise use merchant-name heuristics; review them before importing.
+Open `/onboard` and select a PDF, JPEG, PNG, CSV, OFX, or QFX statement up to 10 MB. PDFs can contain up to 25 pages. WalletWins extracts text in the browser, using OCR for images and scanned pages, then sends that text to NVIDIA. The extracted text may include sensitive statement details. Review the detected purchases and set your card’s category reward rates before saving. WalletWins calculates estimated rewards from those rates.
 
 ## Data and deployment
 

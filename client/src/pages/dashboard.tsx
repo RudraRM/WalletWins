@@ -84,7 +84,7 @@ export default function Dashboard() {
             </div>
             <h2 className="text-xl font-semibold">Start with a real statement</h2>
             <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-muted-foreground">
-              Import a CSV or OFX export from your card issuer. WalletWins will organize purchases and estimate rewards from the rates you provide.
+              Import a PDF, image, CSV, or OFX statement from your card issuer. WalletWins will organize purchases and estimate rewards from the rates you provide.
             </p>
             <Link href="/onboard">
               <Button className="mt-6" data-testid="button-empty-upload">Upload a statement <ArrowRight className="h-4 w-4" /></Button>

@@ -39,7 +39,7 @@ const features = [
 ];
 
 const steps = [
-  { icon: FileUp, title: "Upload a statement", description: "Import a CSV or OFX export from your card issuer." },
+  { icon: FileUp, title: "Upload a statement", description: "Import a PDF, image, CSV, or OFX statement from your card issuer." },
   { icon: ReceiptText, title: "Review your purchases", description: "Check the merchants, dates, and categories before saving." },
   { icon: ChartNoAxesCombined, title: "See your reward picture", description: "Set category rates and compare your cards using your own data." },
 ];
@@ -131,7 +131,7 @@ export default function Landing() {
             </motion.div>
 
             <motion.div variants={entrance} className="mx-auto mt-8 flex max-w-xl flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
-              <span>CSV and OFX exports</span><span className="hidden h-1 w-1 rounded-full bg-muted-foreground/50 sm:block" />
+              <span>PDF, image, CSV, and OFX statements</span><span className="hidden h-1 w-1 rounded-full bg-muted-foreground/50 sm:block" />
               <span>Review before import</span><span className="hidden h-1 w-1 rounded-full bg-muted-foreground/50 sm:block" />
               <span>No bank login required</span>
             </motion.div>
