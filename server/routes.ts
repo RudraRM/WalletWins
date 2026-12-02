@@ -166,25 +166,29 @@ export async function registerRoutes(
         }
 
         const existingTransactions = await storage.getTransactions();
-        const existingKeys = new Set(
-          existingTransactions
-            .filter((transaction) => transaction.cardId === targetCardId)
-            .map((transaction) => [
-              transaction.date.toISOString().slice(0, 10),
-              transaction.merchant.toLowerCase(),
-              transaction.amount.toFixed(2),
-            ].join("|")),
-        );
-        const insertedTransactions = [];
-
-        for (const transaction of normalizedRows) {
-          const duplicateKey = [
+        const existingCounts = new Map<string, number>();
+        for (const transaction of existingTransactions) {
+          if (transaction.cardId !== targetCardId) continue;
+          const key = JSON.stringify([
             transaction.date.toISOString().slice(0, 10),
             transaction.merchant.toLowerCase(),
             transaction.amount.toFixed(2),
-          ].join("|");
-          if (existingKeys.has(duplicateKey)) continue;
-          existingKeys.add(duplicateKey);
+          ]);
+          existingCounts.set(key, (existingCounts.get(key) ?? 0) + 1);
+        }
+        const insertedTransactions = [];
+
+        for (const transaction of normalizedRows) {
+          const duplicateKey = JSON.stringify([
+            transaction.date.toISOString().slice(0, 10),
+            transaction.merchant.toLowerCase(),
+            transaction.amount.toFixed(2),
+          ]);
+          const existingCount = existingCounts.get(duplicateKey) ?? 0;
+          if (existingCount > 0) {
+            existingCounts.set(duplicateKey, existingCount - 1);
+            continue;
+          }
 
           const rewardRate = Number(categoryRates[transaction.category]);
           const rewardsEarned = Math.round(transaction.amount * rewardRate) / 100;

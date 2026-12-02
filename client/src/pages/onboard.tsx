@@ -27,10 +27,6 @@ import {
 const CATEGORIES = ["Travel", "Dining", "Groceries", "Gas", "Delivery", "Streaming", "Shopping", "Entertainment", "General", "Other"];
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
-function fileLabel(name: string) {
-  return name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim() || "My credit card";
-}
-
 function formatCurrency(value: number) {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(value);
 }
@@ -43,8 +39,6 @@ export default function Onboard() {
   const [step, setStep] = useState<"upload" | "review" | "done">("upload");
   const [fileName, setFileName] = useState("");
   const [cardName, setCardName] = useState("");
-  const [issuer, setIssuer] = useState("");
-  const [lastFour, setLastFour] = useState("");
   const [transactions, setTransactions] = useState<ImportedTransaction[]>([]);
   const [categoryRates, setCategoryRates] = useState<Record<string, string>>({});
   const reading = useRef(false);
@@ -69,10 +63,13 @@ export default function Onboard() {
     try {
       const text = await readStatementText(file, extension);
       const response = await apiRequest("POST", "/api/statements/analyze", { text });
-      const parsed: ImportedTransaction[] = await response.json();
+      const { cardName: detectedName, transactions: parsed } = await response.json() as {
+        cardName: string | null;
+        transactions: ImportedTransaction[];
+      };
       const categories = Array.from(new Set(parsed.map((transaction) => transaction.category)));
       setFileName(file.name);
-      setCardName(fileLabel(file.name));
+      setCardName(detectedName ?? "");
       setTransactions(parsed);
       setCategoryRates(Object.fromEntries(categories.map((category) => [category, "1"] as const)));
       setStep("review");
@@ -93,7 +90,7 @@ export default function Onboard() {
     mutationFn: async () => {
       const rates = Object.fromEntries(Object.entries(categoryRates).map(([category, value]) => [category, Number(value)]));
       const response = await apiRequest("POST", "/api/statements/import", {
-        card: { name: cardName.trim(), issuer: issuer.trim(), lastFour: lastFour.trim() },
+        card: { name: cardName.trim() },
         transactions: transactions.map(({ date, merchant, category, amount }) => ({ date, merchant, category, amount })),
         categoryRates: rates,
       });
@@ -166,7 +163,7 @@ export default function Onboard() {
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
             {step === "upload"
-              ? "WalletWins reads the file in your browser and sends the extracted text to NVIDIA for analysis."
+              ? "WalletWins reads the file in your browser and sends the extracted text to the analysis service."
               : step === "review"
                 ? "Check the parsed purchases and set the earn rate for each category before saving."
                 : "Your imported purchases are now available in the dashboard."}
@@ -223,7 +220,7 @@ export default function Onboard() {
               <div className="mt-5 flex items-start gap-3 rounded-lg border bg-muted/40 p-4">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Extracted statement text may contain sensitive information and is sent to NVIDIA. Only the purchase rows you approve are saved to WalletWins.
+                  Extracted statement text may contain sensitive information and is sent to the analysis service. Only the purchase rows you approve are saved to WalletWins.
                 </p>
               </div>
             </CardContent>
@@ -239,15 +236,7 @@ export default function Onboard() {
               <CardContent className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="cardName">Card name</Label>
-                  <Input id="cardName" value={cardName} onChange={(event) => setCardName(event.target.value)} maxLength={100} placeholder="e.g. Sapphire Preferred" data-testid="input-card-name" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="issuer">Bank / issuer (optional)</Label>
-                  <Input id="issuer" value={issuer} onChange={(event) => setIssuer(event.target.value)} maxLength={100} placeholder="e.g. Chase" data-testid="input-card-issuer" />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="lastFour">Last 4 digits (optional)</Label>
-                  <Input id="lastFour" inputMode="numeric" maxLength={4} value={lastFour} onChange={(event) => setLastFour(event.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="1234" data-testid="input-last-four" />
+                  <Input id="cardName" value={cardName} onChange={(event) => setCardName(event.target.value)} maxLength={100} placeholder="Enter your card name if the statement omits it" data-testid="input-card-name" />
                 </div>
                 <p className="text-xs leading-relaxed text-muted-foreground sm:col-span-2">
                   {fileName} · {transactions.length} purchases · {formatCurrency(totalSpend)} total spend
