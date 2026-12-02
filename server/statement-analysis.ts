@@ -31,7 +31,7 @@ export function registerStatementAnalysis(app: Express) {
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
         signal: AbortSignal.timeout(90_000),
         body: JSON.stringify({
-          model: "nvidia/nemotron-3.5-lightning-30b-a3b",
+          model: process.env.NVIDIA_MODEL?.trim() || "nvidia/nemotron-3.5-lightning-30b-a3b",
           stream: false,
           temperature: 0,
           max_tokens: 16384,
