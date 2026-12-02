@@ -28,7 +28,7 @@ function parseAmount(value: string) {
   const trimmed = value.trim();
   const isNegative = /^\(.*\)$/.test(trimmed);
   const number = Number(trimmed.replace(/[,$()\s]/g, ""));
-  if (!Number.isFinite(number)) return null;
+  if (!trimmed || !Number.isFinite(number)) return null;
   return isNegative ? -number : number;
 }
 
@@ -114,10 +114,10 @@ function csvTransactions(text: string): ImportedTransaction[] {
 
   const headers = rows[0].map(normalizeHeader);
   const findColumn = (names: string[]) => headers.findIndex((header) => names.includes(header));
-  const dateIndex = findColumn(["date", "transactiondate", "posteddate", "postingdate", "transdate"]);
-  const merchantIndex = findColumn(["description", "merchant", "merchantname", "name", "payee", "transactiondescription", "details"]);
+  const dateIndex = findColumn(["date", "transactiondate", "posteddate", "postingdate", "transdate", "postdate", "bookingdate"]);
+  const merchantIndex = findColumn(["description", "merchant", "merchantname", "name", "payee", "transactiondescription", "details", "memo", "narrative"]);
   const amountIndex = findColumn(["amount", "transactionamount", "debitamount"]);
-  const debitIndex = findColumn(["debit", "withdrawal", "charge", "debits"]);
+  const debitIndex = findColumn(["debit", "withdrawal", "charge", "debits", "withdrawals", "debitamount", "moneyout"]);
   
   const categoryIndex = findColumn(["category", "transactioncategory", "spendingcategory"]);
   const typeIndex = findColumn(["type", "transactiontype", "transaction"]);
@@ -191,4 +191,60 @@ export function parseStatement(text: string, fileName: string): ImportedTransact
     throw new Error("This statement has more than 5,000 purchases. Split it into smaller files before importing.");
   }
   return transactions;
+}
+
+export function parseStatementTable(text: string) {
+  const lines = text.split(/\r?\n/);
+  const cardName = lines.map(line => line.match(/^\s*card (?:name|product)\s*:\s*(.{1,100})$/i)?.[1]?.trim())
+    .find(Boolean) ?? null;
+  const heading = lines.findIndex(line =>
+    /\b(?:date|posted)\b/i.test(line) &&
+    /\b(?:description|merchant|details)\b/i.test(line) &&
+    /\b(?:amount|debit|charge)\b/i.test(line) &&
+    !/\b(?:balance|credit|deposit)\b/i.test(line)
+  );
+  if (heading < 0) return null;
+
+  const transactions: ImportedTransaction[] = [];
+  let foundDatedRow = false;
+  for (const line of lines.slice(heading + 1)) {
+    const row = line.trim();
+    const match = row.match(/^(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\s+(.+?)\s+(\$?\d[\d,]*\.\d{2}|-\$?\d[\d,]*\.\d{2}|\(\$?\d[\d,]*\.\d{2}\))$/);
+    if (!match) {
+      // Let the analysis service handle layouts with wrapped rows or partial dates.
+      if (/^\s*\d{1,4}[/-]\d|\d\.\d{2}\s*$/.test(row) &&
+          !/^(?:total|subtotal|balance|page)\b/i.test(row)) return null;
+      continue;
+    }
+    foundDatedRow = true;
+    const [, dateText, merchant, amountText] = match;
+    if (/^\d{1,2}[/-]\d{1,2}[/-]\d{2}$/.test(dateText)) return null;
+    const date = normalizeDate(dateText);
+    const amount = parseAmount(amountText);
+    if (!date || !amount) return null;
+    if (isNonPurchase(merchant)) continue;
+    // Negative amounts have different meanings across issuers. Defer those layouts.
+    if (amount < 0 || /\d[\d,]*\.\d{2}\s*$/.test(merchant)) return null;
+    transactions.push({
+      id: `row-${transactions.length}`,
+      date,
+      merchant,
+      category: inferCategory(merchant),
+      amount,
+      paymentMode: "physical",
+    });
+  }
+  return foundDatedRow && transactions.length ? { cardName, transactions } : null;
+}
+
+export function readStructuredStatement(text: string, extension: string) {
+  if (!["csv", "ofx", "qfx"].includes(extension)) return parseStatementTable(text);
+  const cardName = text.match(/^\s*card (?:name|product)\s*:\s*(.{1,100})$/im)?.[1]?.trim() ?? null;
+  const data = text.replace(/^\s*card (?:name|product)\s*:[^\r\n]*(?:\r?\n|$)/gim, "");
+  try {
+    return { cardName, transactions: parseStatement(data, `statement.${extension}`) };
+  } catch {
+    // Unrecognized export formats can still be handled by statement analysis.
+    return null;
+  }
 }

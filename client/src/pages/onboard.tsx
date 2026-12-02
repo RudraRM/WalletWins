@@ -3,7 +3,7 @@ import { useLocation } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "framer-motion";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import type { ImportedTransaction } from "@/lib/statement-import";
+import { readStructuredStatement, type ImportedTransaction } from "@/lib/statement-import";
 import { readStatementText } from "@/lib/statement-text";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -62,11 +62,13 @@ export default function Onboard() {
     setAnalyzing(true);
     try {
       const text = await readStatementText(file, extension);
-      const response = await apiRequest("POST", "/api/statements/analyze", { text });
-      const { cardName: detectedName, transactions: parsed } = await response.json() as {
-        cardName: string | null;
-        transactions: ImportedTransaction[];
-      };
+      const local = readStructuredStatement(text, extension);
+      const { cardName: detectedName, transactions: parsed } = local ??
+        await (await apiRequest("POST", "/api/statements/analyze", { text })).json() as {
+          cardName: string | null;
+          transactions: ImportedTransaction[];
+        };
+      if (parsed.length > 5000) throw new Error("Split the statement into files of 5,000 purchases or fewer.");
       const categories = Array.from(new Set(parsed.map((transaction) => transaction.category)));
       setFileName(file.name);
       setCardName(detectedName ?? "");
@@ -163,7 +165,7 @@ export default function Onboard() {
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
             {step === "upload"
-              ? "WalletWins reads the file in your browser and sends the extracted text to the analysis service."
+              ? "WalletWins reads the file in your browser and uses an analysis service when needed."
               : step === "review"
                 ? "Check the parsed purchases and set the earn rate for each category before saving."
                 : "Your imported purchases are now available in the dashboard."}
@@ -220,7 +222,7 @@ export default function Onboard() {
               <div className="mt-5 flex items-start gap-3 rounded-lg border bg-muted/40 p-4">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Extracted statement text may contain sensitive information and is sent to the analysis service. Only the purchase rows you approve are saved to WalletWins.
+                  Extracted statement text may contain sensitive information and may be sent to the analysis service. Only the purchase rows you approve are saved to WalletWins.
                 </p>
               </div>
             </CardContent>
