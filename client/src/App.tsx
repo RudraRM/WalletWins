@@ -1,4 +1,8 @@
-import { Switch, Route } from "wouter";
+import type { ReactNode } from "react";
+import { AuthProvider, useAuth } from "@/lib/auth";
+import { SiteHeader } from "@/components/site-header";
+import Login from "@/pages/login";
+import { Switch, Route, Redirect } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -10,13 +14,19 @@ import Dashboard from "@/pages/dashboard";
 import Statements from "@/pages/statements";
 import Onboard from "@/pages/onboard";
 
+function ProtectedRoute({ children }: { children: ReactNode }) {
+  const { isAuthenticated } = useAuth();
+  return isAuthenticated ? <>{children}</> : <Redirect to="/login" replace />;
+}
+
 function Router() {
   return (
     <Switch>
       <Route path="/" component={Landing} />
-      <Route path="/dashboard" component={Dashboard} />
-      <Route path="/statements" component={Statements} />
-      <Route path="/onboard" component={Onboard} />
+      <Route path="/login" component={Login} />
+      <Route path="/dashboard"><ProtectedRoute><Dashboard /></ProtectedRoute></Route>
+      <Route path="/statements"><ProtectedRoute><Statements /></ProtectedRoute></Route>
+      <Route path="/onboard"><ProtectedRoute><Onboard /></ProtectedRoute></Route>
       <Route component={NotFound} />
     </Switch>
   );
@@ -27,8 +37,11 @@ function App() {
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
         <TooltipProvider>
-          <Toaster />
-          <Router />
+          <AuthProvider>
+            <Toaster />
+            <SiteHeader />
+            <Router />
+          </AuthProvider>
         </TooltipProvider>
       </QueryClientProvider>
     </ThemeProvider>

@@ -1,7 +1,7 @@
 import { useLocation } from "wouter";
 import { motion, useReducedMotion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { useAuth } from "@/lib/auth";
 import {
   Wallet,
   ArrowRight,
@@ -51,6 +51,8 @@ const sectionMotion = {
 
 export default function Landing() {
   const [, navigate] = useLocation();
+  const { isAuthenticated } = useAuth();
+  const action = isAuthenticated ? "Upload a statement" : "Sign In to upload statements";
   const reduceMotion = useReducedMotion();
   const entrance = reduceMotion
     ? { hidden: { opacity: 1 }, visible: { opacity: 1 } }
@@ -58,26 +60,6 @@ export default function Landing() {
 
   return (
     <div className="min-h-screen overflow-hidden bg-background">
-      <motion.header
-        initial={reduceMotion ? false : { opacity: 0, y: -12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45 }}
-        className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur-md"
-      >
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <button className="flex items-center gap-2" onClick={() => navigate("/")} aria-label="WalletWins home">
-            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-gradient-to-br from-blue-500 to-emerald-500">
-              <Wallet className="h-4 w-4 text-white" />
-            </span>
-            <span className="text-lg font-bold tracking-tight" data-testid="text-landing-logo">WalletWins</span>
-          </button>
-          <div className="flex items-center gap-3">
-            <Button variant="ghost" size="sm" onClick={() => navigate("/dashboard")} className="hidden sm:inline-flex">Dashboard</Button>
-            <ThemeToggle />
-          </div>
-        </div>
-      </motion.header>
-
       <main>
         <section className="relative isolate overflow-hidden py-20 sm:py-28 lg:py-36">
           <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
@@ -121,13 +103,13 @@ export default function Landing() {
 
             <motion.div variants={entrance} className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <motion.div whileHover={reduceMotion ? undefined : { scale: 1.035 }} whileTap={reduceMotion ? undefined : { scale: 0.98 }}>
-                <Button size="lg" onClick={() => navigate("/onboard")} data-testid="button-upload-statement">
-                  <FileUp className="h-4 w-4" /> Upload a statement <ArrowRight className="h-4 w-4" />
+                <Button size="lg" onClick={() => navigate(isAuthenticated ? "/onboard" : "/login")} data-testid={isAuthenticated ? "button-upload-statement" : "button-sign-in"}>
+                  <FileUp className="h-4 w-4" /> {action} <ArrowRight className="h-4 w-4" />
                 </Button>
               </motion.div>
-              <Button variant="outline" size="lg" onClick={() => navigate("/dashboard")} data-testid="button-view-dashboard">
+              {isAuthenticated && (<Button variant="outline" size="lg" onClick={() => navigate("/dashboard")} data-testid="button-view-dashboard">
                 View dashboard <ArrowUpRight className="h-4 w-4" />
-              </Button>
+              </Button>)}
             </motion.div>
 
             <motion.div variants={entrance} className="mx-auto mt-8 flex max-w-xl flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
@@ -213,8 +195,8 @@ export default function Landing() {
                 Review your purchases, enter your card's reward rates, and get a dashboard based on your own data.
               </p>
               <motion.div className="mt-7 inline-block" whileHover={reduceMotion ? undefined : { scale: 1.035 }} whileTap={reduceMotion ? undefined : { scale: 0.98 }}>
-                <Button size="lg" onClick={() => navigate("/onboard")} data-testid="button-cta-bottom">
-                  Upload a statement <ArrowRight className="h-4 w-4" />
+                <Button size="lg" onClick={() => navigate(isAuthenticated ? "/onboard" : "/login")} data-testid="button-cta-bottom">
+                  {action} <ArrowRight className="h-4 w-4" />
                 </Button>
               </motion.div>
             </div>
@@ -228,7 +210,7 @@ export default function Landing() {
             <span className="flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-br from-blue-500 to-emerald-500"><Wallet className="h-3 w-3 text-white" /></span>
             <span className="text-xs text-muted-foreground">WalletWins</span>
           </div>
-          <button className="text-xs text-muted-foreground hover:text-foreground" onClick={() => navigate("/dashboard")}>Go to dashboard</button>
+          {isAuthenticated && <button className="text-xs text-muted-foreground hover:text-foreground" onClick={() => navigate("/dashboard")}>Go to dashboard</button>}
         </div>
       </footer>
     </div>

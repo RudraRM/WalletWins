@@ -17,7 +17,7 @@ Open http://127.0.0.1:5173. WalletWins creates a persistent embedded PostgreSQL 
 
 Statement analysis runs entirely in the browser without an API key, AI service or network connection. Once dependencies are installed, run the app locally with the embedded database for offline use. Saving still requires the WalletWins server.
 
-Open `/onboard` and select a file up to 10 MB with at most 5,000 purchases.
+Sign in with the test account, then open `/onboard` and select a file up to 10 MB with at most 5,000 purchases.
 
 - CSV supports quoted fields, comma, tab or semicolon delimiters, Bank of America summary rows, Citi Costco debit/credit columns and Bilt Mastercard signed amounts. Explicit debit and transaction types take priority. For unlabelled amounts, payment signs, BofA headers or the majority sign determine the purchase direction. Ambiguous exports can misclassify refunds.
 - OFX/QFX reads negative posted purchases using NAME or MEMO.
@@ -29,11 +29,16 @@ Compare the review list with the statement before saving. Correct categories and
 
 The app no longer creates example cards or transactions on startup. To use a separate PostgreSQL server, set `DATABASE_URL` and run `npm run db:push` before starting the app. Existing records from earlier demo versions are left in place; back up and remove any unwanted sample rows manually.
 
-There is no sign-in or per-user data isolation yet. API endpoints are unauthenticated and all records in one database are visible to the deployment's users. Only use real statement data on an instance you control until authentication and user-level data isolation are added.
+## Temporary mock sign-in
+
+Open `/`, choose **Sign In**, then **Continue as Test User**. The browser remembers `test@example.com` in localStorage until **Sign Out** returns you to the overview. Signed-out visits to the three app pages redirect to `/login`. Sign-in opens `/onboard`.
+
+This is a UI prototype. The API is unauthenticated and all users share a database. Use fictional statements only. For Supabase, replace the mock session logic in `client/src/lib/auth.tsx` (AuthContext, AuthProvider and useAuth), wait for session restoration before routing, and add server-side authorization and per-user data isolation.
 
 ## Application routes
 
 - `/` — Product overview
+- `/login` — Local test sign-in
 - `/onboard` — Statement upload, review, and import
 - `/dashboard` — Spending and estimated reward comparisons
 - `/statements` — Spending breakdown by card and category

@@ -6,7 +6,6 @@ import { TransactionsSection } from "@/components/transactions-section";
 import { RewardChart } from "@/components/reward-chart";
 import { MissedOpportunities } from "@/components/missed-opportunities";
 import { HowItWorks } from "@/components/how-it-works";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
 import { ArrowRight, FileText, Wallet } from "lucide-react";
@@ -32,36 +31,6 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between gap-4 h-14">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-md bg-gradient-to-br from-blue-500 to-emerald-500 flex items-center justify-center">
-                <Wallet className="w-4 h-4 text-white" />
-              </div>
-              <span className="text-lg font-bold tracking-tight" data-testid="text-app-name">
-                WalletWins
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Link href="/onboard">
-                <Button variant="ghost" size="sm" data-testid="button-upload-statement">
-                  <FileText className="w-4 h-4" />
-                  <span className="hidden sm:inline">Upload statement</span>
-                </Button>
-              </Link>
-              <Link href="/statements">
-                <Button variant="ghost" size="sm" data-testid="button-statements">
-                  <FileText className="w-4 h-4" />
-                  <span className="hidden sm:inline">Statements</span>
-                </Button>
-              </Link>
-              <ThemeToggle />
-            </div>
-          </div>
-        </div>
-      </header>
-
       <motion.main
         initial={reduceMotion ? false : { opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
@@ -84,7 +53,7 @@ export default function Dashboard() {
             </div>
             <h2 className="text-xl font-semibold">Start with a real statement</h2>
             <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-muted-foreground">
-              Import a PDF, image, CSV, or OFX statement from your card issuer. WalletWins will organize purchases and estimate rewards from the rates you provide.
+              Import a digital PDF, TXT, CSV, OFX, or QFX statement from your card issuer. WalletWins will organize purchases and estimate rewards from the rates you provide.
             </p>
             <Link href="/onboard">
               <Button className="mt-6" data-testid="button-empty-upload">Upload a statement <ArrowRight className="h-4 w-4" /></Button>
