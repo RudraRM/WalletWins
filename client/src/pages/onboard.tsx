@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ThemeToggle } from "@/components/theme-toggle";
 import {
   ArrowLeft,
   ArrowRight,
@@ -22,7 +21,6 @@ import {
   ShieldCheck,
   Trash2,
   UploadCloud,
-  Wallet,
 } from "lucide-react";
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
@@ -134,18 +132,6 @@ export default function Onboard() {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-50 border-b bg-background/80 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between gap-4 px-4 sm:px-6">
-          <button className="flex items-center gap-2" onClick={() => navigate("/")} aria-label="WalletWins home">
-            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-gradient-to-br from-blue-500 to-emerald-500">
-              <Wallet className="h-4 w-4 text-white" />
-            </span>
-            <span className="text-lg font-bold tracking-tight">WalletWins</span>
-          </button>
-          <ThemeToggle />
-        </div>
-      </header>
-
       <motion.main
         initial={reduceMotion ? false : { opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
