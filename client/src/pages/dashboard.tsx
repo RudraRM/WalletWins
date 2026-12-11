@@ -1,3 +1,4 @@
+import { RewardFocus } from "@/components/reward-focus";
 import { useQuery } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "framer-motion";
 import { SummaryCards } from "@/components/summary-cards";
@@ -63,6 +64,9 @@ export default function Dashboard() {
           <>
             <SummaryCards summary={summary} isLoading={summaryLoading} />
             <MissedOpportunities transactions={transactions} cards={cards} isLoading={transactionsLoading || cardsLoading} />
+            {transactions?.length && cards?.length ? (
+              <RewardFocus transactions={transactions} cards={cards} />
+            ) : null}
             <RewardChart cards={cards} isLoading={cardsLoading} />
             <CreditCardsSection cards={cards} categories={categories} isLoading={cardsLoading || categoriesLoading} />
             <TransactionsSection transactions={transactions} cards={cards} isLoading={transactionsLoading || cardsLoading} />
