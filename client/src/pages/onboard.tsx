@@ -3,7 +3,8 @@ import { useLocation } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "framer-motion";
 import { apiRequest, queryClient } from "@/lib/queryClient";
-import { readStructuredStatement, type ImportedTransaction } from "@/lib/statement-import";
+import { readStructuredStatement, type ImportedTransaction } from "@shared/statementParser";
+import { CATEGORIES } from "@shared/categorizer";
 import { readStatementText } from "@/lib/statement-text";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,7 +25,6 @@ import {
   Wallet,
 } from "lucide-react";
 
-const CATEGORIES = ["Travel", "Dining", "Groceries", "Gas", "Delivery", "Streaming", "Shopping", "Entertainment", "General", "Other"];
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
 function formatCurrency(value: number) {
@@ -49,8 +49,8 @@ export default function Onboard() {
   const readFile = async (file?: File) => {
     if (!file || reading.current) return;
     const extension = file.name.split(".").pop()?.toLowerCase();
-    if (!extension || !["csv", "ofx", "qfx", "jpeg", "jpg", "png", "pdf"].includes(extension)) {
-      toast({ title: "Choose a supported statement", description: "Supported formats are PDF, JPEG, PNG, CSV, OFX, and QFX.", variant: "destructive" });
+    if (!extension || !["csv", "ofx", "qfx", "txt", "pdf"].includes(extension)) {
+      toast({ title: "Choose a supported statement", description: "Supported formats are Digital PDF, TXT, CSV, OFX, and QFX.", variant: "destructive" });
       return;
     }
     if (file.size > MAX_FILE_SIZE) {
@@ -62,13 +62,7 @@ export default function Onboard() {
     setAnalyzing(true);
     try {
       const text = await readStatementText(file, extension);
-      const local = readStructuredStatement(text, extension);
-      const { cardName: detectedName, transactions: parsed } = local ??
-        await (await apiRequest("POST", "/api/statements/analyze", { text })).json() as {
-          cardName: string | null;
-          transactions: ImportedTransaction[];
-        };
-      if (parsed.length > 5000) throw new Error("Split the statement into files of 5,000 purchases or fewer.");
+      const { cardName: detectedName, transactions: parsed } = readStructuredStatement(text, extension);
       const categories = Array.from(new Set(parsed.map((transaction) => transaction.category)));
       setFileName(file.name);
       setCardName(detectedName ?? "");
@@ -165,7 +159,7 @@ export default function Onboard() {
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
             {step === "upload"
-              ? "WalletWins reads the file in your browser and uses an analysis service when needed."
+              ? "WalletWins reads and categorizes purchases in your browser."
               : step === "review"
                 ? "Check the parsed purchases and set the earn rate for each category before saving."
                 : "Your imported purchases are now available in the dashboard."}
@@ -207,14 +201,14 @@ export default function Onboard() {
                   <FileText className="h-7 w-7" />
                 </span>
                 <span className="font-semibold">Drop your statement here</span>
-                <span className="mt-1 text-sm text-muted-foreground">{analyzing ? "Reading and analyzing your statement…" : "PDF, JPEG, PNG, CSV, OFX, QFX · up to 10 MB"}</span>
+                <span className="mt-1 text-sm text-muted-foreground">{analyzing ? "Reading and analyzing your statement…" : "Digital PDF, TXT, CSV, OFX, QFX · up to 10 MB"}</span>
                 <span className="mt-5 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Choose file</span>
               </button>
               <input
                 ref={fileInput}
                 type="file"
                 disabled={analyzing}
-                accept=".csv,.ofx,.qfx,.pdf,.jpg,.jpeg,.png"
+                accept=".csv,.ofx,.qfx,.pdf,.txt"
                 className="sr-only"
                 onChange={(event) => { void readFile(event.currentTarget.files?.[0]); event.currentTarget.value = ""; }}
                 data-testid="input-statement-file"
@@ -222,7 +216,7 @@ export default function Onboard() {
               <div className="mt-5 flex items-start gap-3 rounded-lg border bg-muted/40 p-4">
                 <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                 <p className="text-xs leading-relaxed text-muted-foreground">
-                  Extracted statement text may contain sensitive information and may be sent to the analysis service. Only the purchase rows you approve are saved to WalletWins.
+                  Your file stays in this browser. Check dates, amounts and missing rows before saving. Only approved purchases, card details and rates go to WalletWins.
                 </p>
               </div>
             </CardContent>
