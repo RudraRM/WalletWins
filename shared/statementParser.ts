@@ -95,7 +95,8 @@ function purchases(rows: Candidate[], defaultSign?: number) {
 
 function csvTransactions(text: string) {
   const lines = text.split(/\r\n?|\n/);
-  for (const [index, line] of lines.entries()) {
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
     if (!/date/i.test(line)) continue;
     for (const delimiter of [",", "\t", ";"]) {
       if (!line.includes(delimiter)) continue;
@@ -146,7 +147,7 @@ function ofxTransactions(text: string) {
 }
 
 function textTransactions(text: string, fallbackYear: number) {
-  const fullDates = [...text.matchAll(/\b(\d{1,2})\/\d{1,2}\/(20\d\d)\b/g)];
+  const fullDates = Array.from(text.matchAll(/\b(\d{1,2})\/\d{1,2}\/(20\d\d)\b/g));
   const end = fullDates.slice(0, 2).sort((a, b) => Number(b[2]) - Number(a[2]))[0];
   const year = Number(end?.[2] ?? text.match(/\b20\d{2}\b/)?.[0] ?? fallbackYear);
   const rows: Candidate[] = [];
