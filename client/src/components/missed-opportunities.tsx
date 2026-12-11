@@ -48,9 +48,12 @@ export function MissedOpportunities({ transactions, cards, isLoading }: MissedOp
     );
   }
 
-  const missed = transactions?.filter(
-    (tx) => tx.optimalCardId && tx.optimalCardId !== tx.cardId && tx.optimalRewards
-  ) || [];
+  if (!transactions?.length || !cards?.length) return null;
+
+  const missed = transactions.filter(
+    (tx) => tx.optimalCardId && tx.optimalCardId !== tx.cardId && tx.optimalRewards != null
+      && Math.round(tx.optimalRewards * 100) > Math.round(tx.rewardsEarned * 100)
+  );
 
   if (missed.length === 0) {
     return (
@@ -62,8 +65,10 @@ export function MissedOpportunities({ transactions, cards, isLoading }: MissedOp
                 <Target className="w-5 h-5 text-emerald-500" />
               </div>
               <div>
-                <p className="text-sm font-semibold">Perfect Card Picks</p>
-                <p className="text-xs text-muted-foreground">You used the optimal card for every transaction</p>
+                <p className="text-sm font-semibold">{cards.length === 1 ? "One card tracked" : "No higher rewards found"}</p>
+                <p className="text-xs text-muted-foreground">{cards.length === 1
+                    ? "Import another card to compare rewards across your purchases."
+                    : "No other tracked card earned more at the rates you entered."}</p>
               </div>
             </div>
           </CardContent>
