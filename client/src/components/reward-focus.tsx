@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import type { CreditCard, Transaction } from "@shared/schema";
 
@@ -9,6 +10,7 @@ type Group = {
   spend: number;
   extra: number;
   betterCard?: string;
+  betterCardId?: string;
 };
 
 function summarize(transactions: Transaction[], cards: CreditCard[]) {
@@ -29,7 +31,7 @@ function summarize(transactions: Transaction[], cards: CreditCard[]) {
 
     // Count only purchases that would have benefited from this card.
     const key = JSON.stringify([tx.category, tx.optimalCardId]);
-    const switchGroup = opportunities.get(key) ?? { category: tx.category, betterCard, spend: 0, extra: 0 };
+    const switchGroup = opportunities.get(key) ?? { category: tx.category, betterCard, betterCardId: tx.optimalCardId, spend: 0, extra: 0 };
     switchGroup.spend += amount;
     switchGroup.extra += extra;
     opportunities.set(key, switchGroup);
@@ -44,6 +46,57 @@ function summarize(transactions: Transaction[], cards: CreditCard[]) {
   }
   if (best) categories.sort((a, b) => b.extra - a.extra);
   return { best, categories };
+}
+
+function OptimizationPlan({ focus, transactions }: { focus: Group; transactions: Transaction[] }) {
+  const [percent, setPercent] = useState(10);
+  const merchants = new Map<string, number>();
+  for (const tx of transactions) {
+    if (tx.category !== focus.category) continue;
+    if (focus.betterCardId && (tx.optimalCardId !== focus.betterCardId ||
+      tx.cardId === focus.betterCardId || tx.optimalRewards == null ||
+      Math.round(tx.optimalRewards * 100) <= Math.round(tx.rewardsEarned * 100))) continue;
+    merchants.set(tx.merchant, (merchants.get(tx.merchant) ?? 0) + Math.round(tx.amount * 100));
+  }
+  const largest = Array.from(merchants.entries()).sort((a, b) => b[1] - a[1])[0];
+  if (!largest) return null;
+  const [merchant, spend] = largest;
+  const reduction = Math.round(spend * percent / 100);
+
+  return (
+    <section className="min-w-0 border-t pt-5 md:col-span-2" data-testid="where-to-optimize">
+      <h2 className="text-base font-semibold tracking-tight">Where to Optimize</h2>
+      <div className="mt-3 grid items-center gap-4 md:grid-cols-2 md:gap-6">
+        <div className="min-w-0 space-y-2 break-words text-sm leading-relaxed">
+          <p>Start with <strong>{merchant}</strong>, your largest merchant in this group
+            at <strong>{money(spend)}</strong>.</p>
+          <p className="text-muted-foreground">
+            {focus.betterCard
+              ? <>For planned {focus.category} purchases there, check that the category qualifies, then use <strong className="text-foreground">{focus.betterCard}</strong> at checkout. Keep your spending the same to earn more from the higher rate.</>
+              : <>Before your next purchase, compare prices or skip optional extras at {merchant}. Use the target as a spending limit over a period like the one you imported.</>}
+          </p>
+        </div>
+        <div className="rounded-xl bg-muted/50 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-medium text-muted-foreground">Optional spending reduction</span>
+            <div role="group" aria-label="Spending reduction" className="flex gap-1">
+              {[5, 10, 15].map(value => (
+                <button type="button" key={value} aria-pressed={percent === value}
+                  onClick={() => setPercent(value)}
+                  className="rounded-md px-3 py-2 text-xs font-medium hover:bg-muted aria-pressed:bg-primary aria-pressed:text-primary-foreground">
+                  {value}%
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="mt-3 break-words text-sm">
+            Target <strong className="tabular-nums">{money(spend - reduction)}</strong> at {merchant}
+            {" "}to spend <strong className="text-emerald-700 dark:text-emerald-400">{money(reduction)} less</strong>.
+          </p>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 export function RewardFocus({ transactions, cards }: { transactions: Transaction[]; cards: CreditCard[] }) {
@@ -86,6 +139,7 @@ export function RewardFocus({ transactions, cards }: { transactions: Transaction
           </div>
         ))}
       </figure>
+      <OptimizationPlan focus={focus} transactions={transactions} />
     </Card>
   );
 }
